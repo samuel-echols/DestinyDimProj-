@@ -1,0 +1,81 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Dashboard - Destiny 2 DIM Raw</title>
+    <link rel="stylesheet" th:href="@{/styles.css}">
+</head>
+<body>
+<header class="topbar">
+    <form method="get" th:action="@{/dashboard/home}">
+        <button type="submit" class="brand linklike">Destiny 2 DIM Raw</button>
+    </form>
+    <form method="get" th:action="@{/dashboard/inventory-page}">
+        <button type="submit" class="linklike">Inventory</button>
+    </form>
+    <form method="get" th:action="@{/dashboard/vault-page-virtual}">
+        <button type="submit" class="linklike">Vault</button>
+    </form>
+    <form method="get" th:action="@{/dashboard/loadout-page}">
+        <button type="submit" class="linklike">Loadouts</button>
+    </form>
+    <form method="post" th:action="@{/logout}">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+        <button type="submit" class="linklike">Logout</button>
+    </form>
+</header>
+
+<main class="container">
+    <section class="card">
+        <h1>Welcome<span th:if="${username}" th:text="' ' + ${username}"></span>!</h1>
+        <p>You're signed in with your Bungie.net account.</p>
+
+        <div th:if="${membershipId}" style="margin-top: 16px;">
+            <p class="muted"><strong>Membership ID:</strong> <span th:text="${membershipId}"></span></p>
+        </div>
+
+        <div th:if="${authorities}" style="margin-top: 16px;">
+            <p class="muted"><strong>Authorities:</strong></p>
+            <ul>
+                <li th:each="a : ${authorities}" th:text="${a}">ROLE_USER</li>
+            </ul>
+        </div>
+    </section>
+
+    <section class="grid">
+        <div class="tile">
+            <h2>Bungie API</h2>
+            <p>Access Destiny 2 character data, inventory, and game stats through the Bungie API.</p>
+        </div>
+        <div class="tile">
+            <h2>OAuth Status</h2>
+            <p class="alert-ok">Connected to Bungie.net</p>
+        </div>
+        <div class="tile">
+            <h2>Next Steps</h2>
+            <ul>
+                <li>Fetch character data</li>
+                <li>Load inventory items</li>
+                <li>Display gear stats</li>
+            </ul>
+        </div>
+        <div class="tile">
+            <h2>Quick Links</h2>
+            <form method="get" th:action="@{/dashboard/home}">
+                <button type="submit" class="linklike">Home</button>
+            </form>
+            <form method="get" th:action="@{/dashboard/inventory-page}" style="margin-top: 8px;">
+                <button type="submit" class="linklike">Inventory</button>
+            </form>
+            <form method="get" th:action="@{/dashboard/vault-page-virtual}" style="margin-top: 8px;">
+                <button type="submit" class="linklike">Vault</button>
+            </form>
+            <form method="get" th:action="@{/dashboard/loadout-page}" style="margin-top: 8px;">
+                <button type="submit" class="linklike">Loadouts</button>
+            </form>
+        </div>
+    </section>
+</main>
+</body>
+</html>

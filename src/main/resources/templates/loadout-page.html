@@ -1,0 +1,516 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Loadouts - Destiny 2 DIM Raw</title>
+    <link rel="stylesheet" th:href="@{/styles.css}">
+    <style>
+        .loadout-container {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 24px;
+            margin-top: 24px;
+        }
+
+        /* Loadout List Sidebar */
+        .loadout-list {
+            position: sticky;
+            top: 80px;
+            height: fit-content;
+            max-height: calc(100vh - 120px);
+            overflow-y: auto;
+        }
+
+        .loadout-item {
+            background: rgba(255,255,255,0.05);
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .loadout-item:hover {
+            border-color: var(--accent);
+            transform: translateX(4px);
+        }
+
+        .loadout-item.active {
+            border-color: var(--accent);
+            background: rgba(255,255,255,0.08);
+        }
+
+        .loadout-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .loadout-item-name {
+            font-weight: 600;
+            font-size: 1rem;
+            color: var(--text);
+        }
+
+        .loadout-item-class {
+            font-size: 0.85rem;
+            color: var(--muted);
+            margin-bottom: 4px;
+        }
+
+        .loadout-item-stats {
+            font-size: 0.75rem;
+            color: var(--muted);
+        }
+
+        .add-loadout-btn {
+            width: 100%;
+            padding: 12px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: 16px;
+            transition: opacity 0.2s;
+        }
+
+        .add-loadout-btn:hover {
+            opacity: 0.9;
+        }
+
+        .add-loadout-btn:disabled {
+            background: rgba(255,255,255,0.2);
+            cursor: not-allowed;
+        }
+
+        /* Main Content Area */
+        .loadout-content {
+            min-width: 0;
+        }
+
+        .search-panel {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .form-group select,
+        .form-group input {
+            width: 100%;
+            padding: 10px;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 6px;
+            color: var(--text);
+            font-size: 1rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-top: 16px;
+        }
+
+        .stat-input {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .stat-input label {
+            flex: 1;
+            margin: 0;
+        }
+
+        .stat-input input {
+            width: 80px;
+            padding: 8px;
+        }
+
+        .search-btn {
+            width: 100%;
+            padding: 14px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: opacity 0.2s;
+        }
+
+        .search-btn:hover {
+            opacity: 0.9;
+        }
+
+        .search-btn:disabled {
+            background: rgba(255,255,255,0.2);
+            cursor: not-allowed;
+        }
+
+        /* Results */
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .results-count {
+            color: var(--muted);
+            font-size: 0.9rem;
+        }
+
+        .combination-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 16px;
+            transition: border-color 0.2s;
+        }
+
+        .combination-card:hover {
+            border-color: var(--accent);
+        }
+
+        .combination-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .combination-score {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        .armor-slots {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .armor-slot-item {
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .armor-slot-item img {
+            width: 64px;
+            height: 64px;
+            object-fit: contain;
+            margin-bottom: 8px;
+        }
+
+        .armor-slot-item-name {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 4px;
+        }
+
+        .armor-slot-item-slot {
+            font-size: 0.7rem;
+            color: var(--muted);
+        }
+
+        .stats-summary {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .stat-box {
+            background: rgba(0,0,0,0.3);
+            border-radius: 6px;
+            padding: 8px;
+            text-align: center;
+        }
+
+        .stat-box.met {
+            background: rgba(0,255,0,0.1);
+            border: 1px solid rgba(0,255,0,0.3);
+        }
+
+        .stat-name {
+            font-size: 0.75rem;
+            color: var(--muted);
+            margin-bottom: 4px;
+        }
+
+        .stat-value {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .save-loadout-btn {
+            width: 100%;
+            padding: 10px;
+            background: rgba(0,255,0,0.2);
+            color: white;
+            border: 1px solid rgba(0,255,0,0.4);
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .save-loadout-btn:hover {
+            background: rgba(0,255,0,0.3);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--muted);
+        }
+
+        .empty-state h3 {
+            margin-bottom: 12px;
+            color: var(--text);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: var(--muted);
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 40px;
+            height: 40px;
+            border: 4px solid rgba(255,255,255,0.1);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .delete-btn {
+            padding: 6px 12px;
+            background: rgba(255,0,0,0.2);
+            color: white;
+            border: 1px solid rgba(255,0,0,0.4);
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+
+        .delete-btn:hover {
+            background: rgba(255,0,0,0.3);
+        }
+
+        /* Pagination */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            margin-top: 24px;
+            padding: 20px 0;
+        }
+
+        .pagination-btn {
+            padding: 8px 14px;
+            background: rgba(255,255,255,0.05);
+            color: var(--text);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: all 0.2s;
+            min-width: 40px;
+        }
+
+        .pagination-btn:hover:not(:disabled) {
+            background: rgba(255,255,255,0.1);
+            border-color: var(--accent);
+        }
+
+        .pagination-btn.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+        }
+
+        .pagination-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+
+        .pagination-ellipsis {
+            color: var(--muted);
+            padding: 0 4px;
+        }
+
+        @media (max-width: 1024px) {
+            .loadout-container {
+                grid-template-columns: 1fr;
+            }
+
+            .loadout-list {
+                position: static;
+                max-height: none;
+            }
+
+            .armor-slots {
+                grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            }
+
+            .stats-summary {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+<header class="topbar">
+    <form method="get" th:action="@{/dashboard/home}">
+        <button type="submit" class="brand linklike">Destiny 2 DIM Raw</button>
+    </form>
+    <form method="get" th:action="@{/dashboard/home}">
+        <button type="submit" class="linklike">Home</button>
+    </form>
+    <form method="get" th:action="@{/dashboard/inventory-page}">
+        <button type="submit" class="linklike">Inventory</button>
+    </form>
+    <form method="get" th:action="@{/dashboard/vault-page-virtual}">
+        <button type="submit" class="linklike">Vault</button>
+    </form>
+    <form method="post" th:action="@{/logout}">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+        <button type="submit" class="linklike">Logout</button>
+    </form>
+</header>
+
+<main class="container">
+    <section class="card">
+        <h1>Loadout Builder<span th:if="${username}" th:text="' - ' + ${username}"></span></h1>
+        <p class="muted">Create and manage up to 10 loadouts with stat optimization</p>
+    </section>
+
+    <div class="loadout-container">
+        <!-- Loadout List Sidebar -->
+        <div class="loadout-list">
+            <div class="card">
+                <button class="add-loadout-btn" id="addLoadoutBtn">+ New Loadout</button>
+                <div id="loadoutsList">
+                    <div class="empty-state">
+                        <p>No loadouts yet</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <div class="loadout-content">
+            <!-- Search Panel -->
+            <div class="card search-panel">
+                <h2>Find Armor Combinations</h2>
+                <p class="muted" style="margin-bottom: 20px;">Search for armor combinations that meet your desired stat requirements</p>
+
+                <div class="form-group">
+                    <label for="characterClass">Character Class</label>
+                    <select id="characterClass">
+                        <option value="Warlock" th:selected="${characterClass == 'Warlock'}">Warlock</option>
+                        <option value="Hunter" th:selected="${characterClass == 'Hunter'}">Hunter</option>
+                        <option value="Titan" th:selected="${characterClass == 'Titan'}">Titan</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="exoticSelect">Exotic Armor (Optional)</label>
+                    <select id="exoticSelect">
+                        <option value="none">No Exotic</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Target Stats (leave at 0 to ignore)</label>
+                    <div class="stats-grid">
+                        <div class="stat-input">
+                            <label for="health">Health</label>
+                            <input type="number" id="health" min="0" max="200" value="0">
+                        </div>
+                        <div class="stat-input">
+                            <label for="grenade">Grenade</label>
+                            <input type="number" id="grenade" min="0" max="200" value="0">
+                        </div>
+                        <div class="stat-input">
+                            <label for="melee">Melee</label>
+                            <input type="number" id="melee" min="0" max="200" value="0">
+                        </div>
+                        <div class="stat-input">
+                            <label for="super">Super</label>
+                            <input type="number" id="super" min="0" max="200" value="0">
+                        </div>
+                        <div class="stat-input">
+                            <label for="weapons">Weapons</label>
+                            <input type="number" id="weapons" min="0" max="200" value="0">
+                        </div>
+                        <div class="stat-input">
+                            <label for="class">Class</label>
+                            <input type="number" id="class" min="0" max="200" value="0">
+                        </div>
+                    </div>
+                </div>
+
+                <button class="search-btn" id="searchBtn">Search for Combinations</button>
+            </div>
+
+            <!-- Results -->
+            <div class="card" id="resultsSection" style="display: none;">
+                <div class="results-header">
+                    <h2>Results</h2>
+                    <span class="results-count" id="resultsCount">0 combinations found</span>
+                </div>
+                <div id="resultsContainer"></div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script th:inline="javascript">
+    /*<![CDATA[*/
+    const csrfToken = /*[[${_csrf.token}]]*/ '';
+    const csrfHeader = /*[[${_csrf.headerName}]]*/ '';
+    const characterClass = /*[[${characterClass}]]*/ 'Warlock';
+    /*]]>*/
+</script>
+<script src="/loadout-script.js"></script>
+</body>
+</html>

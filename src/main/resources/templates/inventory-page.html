@@ -1,0 +1,1204 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Inventory - Destiny 2 DIM Raw</title>
+    <link rel="stylesheet" th:href="@{/styles.css}">
+    <style>
+        /* Main Layout */
+        .inventory-layout {
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 24px;
+            margin-top: 24px;
+        }
+
+        .main-content {
+            min-width: 0;
+        }
+
+        /* Transfer Panel */
+        .transfer-panel {
+            position: sticky;
+            top: 80px;
+            height: fit-content;
+            max-height: calc(100vh - 100px);
+            overflow-y: auto;
+        }
+
+        .transfer-panel-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            padding: 20px;
+            border: 2px solid rgba(255,255,255,0.1);
+        }
+
+        .transfer-panel-header {
+            font-size: 1.3rem;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 8px;
+        }
+
+        .transfer-panel-subtitle {
+            font-size: 0.85rem;
+            color: var(--muted);
+            margin-bottom: 20px;
+        }
+
+        .character-destinations-vertical {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .character-box-vertical {
+            background: rgba(255,255,255,0.05);
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: all 0.3s;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        .character-box-vertical:hover {
+            border-color: var(--accent);
+            transform: translateX(-4px);
+            background: rgba(255,255,255,0.08);
+        }
+
+        .character-box-vertical.drag-over {
+            border-color: #4CAF50;
+            background: rgba(76, 175, 80, 0.1);
+            box-shadow: 0 0 20px rgba(76, 175, 80, 0.3);
+        }
+
+        .character-emblem-vertical {
+            width: 100%;
+            height: 120px;
+            border-radius: 8px;
+            object-fit: cover;
+            margin-bottom: 12px;
+        }
+
+        .character-class-vertical {
+            font-weight: 600;
+            font-size: 1.2rem;
+            color: var(--text);
+            margin-bottom: 4px;
+        }
+
+        .character-light-vertical {
+            font-size: 0.9rem;
+            color: var(--muted);
+        }
+
+        /* Filter Bar */
+        .filter-bar {
+            background: rgba(255,255,255,0.05);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 24px;
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .filter-group label {
+            font-size: 0.85rem;
+            color: var(--muted);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .filter-group select {
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: rgba(0,0,0,0.3);
+            color: var(--text);
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+
+        .apply-filter-btn {
+            margin-top: auto;
+            padding: 8px 20px;
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 24px;
+            border-bottom: 2px solid rgba(255,255,255,0.1);
+        }
+
+        .tab {
+            padding: 12px 24px;
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            font-weight: 600;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            transition: all 0.2s;
+        }
+
+        .tab:hover {
+            color: var(--text);
+            background: rgba(255,255,255,0.05);
+        }
+
+        .tab.active {
+            color: var(--accent);
+            border-bottom-color: var(--accent);
+        }
+
+        /* Item Cards */
+        .item-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: transform 0.2s, border-color 0.2s;
+            cursor: grab;
+            position: relative;
+        }
+
+        .item-card:active {
+            cursor: grabbing;
+        }
+
+        .item-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--accent);
+        }
+
+        .item-card.dragging {
+            opacity: 0.5;
+            transform: scale(0.95);
+        }
+
+        .item-card.transferring {
+            opacity: 0.5;
+            pointer-events: none;
+        }
+
+        .item-card.transferring::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            border: 3px solid var(--accent);
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+
+        .item-card img {
+            width: 96px;
+            height: 96px;
+            object-fit: contain;
+            margin-bottom: 8px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            padding: 4px;
+            pointer-events: none;
+        }
+
+        .item-name {
+            font-weight: 600;
+            text-align: center;
+            font-size: 0.9rem;
+            margin-bottom: 4px;
+            color: var(--text);
+            pointer-events: none;
+        }
+
+        .item-type, .item-tier, .item-power, .damage-badge {
+            pointer-events: none;
+        }
+
+        .item-type {
+            font-size: 0.75rem;
+            color: var(--muted);
+            text-align: center;
+            margin-bottom: 4px;
+        }
+
+        .item-tier {
+            font-size: 0.8rem;
+            color: var(--muted);
+            text-align: center;
+        }
+
+        .item-power {
+            font-size: 0.85rem;
+            color: var(--accent);
+            font-weight: 600;
+            margin-top: 4px;
+        }
+
+        .damage-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+
+        .section-header {
+            margin-top: 32px;
+            margin-bottom: 24px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid rgba(255,255,255,0.1);
+        }
+
+        .section-header h2 {
+            color: var(--text);
+            font-size: 1.8rem;
+            margin: 0;
+        }
+
+        .item-slot {
+            margin-bottom: 32px;
+        }
+
+        .item-slot h3 {
+            margin-bottom: 16px;
+            color: var(--text);
+            font-size: 1.3rem;
+        }
+
+        .item-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 16px;
+        }
+
+        .no-items {
+            color: var(--muted);
+            font-style: italic;
+            padding: 12px;
+        }
+
+        /* Transfer Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.7);
+            animation: fadeIn 0.2s;
+        }
+
+        .modal.show {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .modal-content {
+            background: linear-gradient(135deg, #1e1e2e 0%, #2a2a3e 100%);
+            padding: 24px;
+            border-radius: 16px;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+            animation: slideUp 0.3s;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .modal-header {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: var(--text);
+        }
+
+        .modal-body {
+            margin-bottom: 24px;
+        }
+
+        .modal-item-info {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 12px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+
+        .modal-item-icon {
+            width: 64px;
+            height: 64px;
+            border-radius: 8px;
+        }
+
+        .modal-item-name {
+            font-weight: 600;
+            font-size: 1.1rem;
+            color: var(--text);
+        }
+
+        .character-selection {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .character-option {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: rgba(255,255,255,0.03);
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .character-option:hover {
+            border-color: var(--accent);
+            background: rgba(255,255,255,0.08);
+        }
+
+        .character-option-emblem {
+            width: 48px;
+            height: 48px;
+            border-radius: 6px;
+        }
+
+        .modal-footer {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+        }
+
+        .modal-button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        .modal-button.secondary {
+            background: rgba(255,255,255,0.1);
+            color: var(--text);
+        }
+
+        .modal-button:hover {
+            opacity: 0.8;
+        }
+
+        /* Toast Notification */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            padding: 16px 24px;
+            background: rgba(76, 175, 80, 0.9);
+            color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            z-index: 2000;
+            animation: slideInRight 0.3s;
+            display: none;
+        }
+
+        .toast.show {
+            display: block;
+        }
+
+        .toast.error {
+            background: rgba(244, 67, 54, 0.9);
+        }
+
+        @keyframes slideInRight {
+            from { transform: translateX(400px); }
+            to { transform: translateX(0); }
+        }
+
+        .equipped-badge {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: var(--accent);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        @media (max-width: 1200px) {
+            .inventory-layout {
+                grid-template-columns: 1fr;
+            }
+
+            .transfer-panel {
+                position: static;
+                max-height: none;
+            }
+
+            .character-destinations-vertical {
+                flex-direction: row;
+                overflow-x: auto;
+            }
+
+            .character-box-vertical {
+                min-width: 200px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .filter-bar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+        }
+    </style>
+</head>
+<body>
+<header class="topbar">
+    <form method="get" th:action="@{/dashboard/home}">
+        <button type="submit" class="brand linklike">Destiny 2 DIM Raw</button>
+    </form>
+    <form method="get" th:action="@{/dashboard/inventory-page}">
+        <button type="submit" class="linklike">Inventory</button>
+    </form>
+    <form method="get" th:action="@{/dashboard/vault-page-virtual}">
+        <button type="submit" class="linklike">Vault</button>
+    </form>
+    <form method="get" th:action="@{/dashboard/loadout-page}">
+        <button type="submit" class="linklike">Loadouts</button>
+    </form>
+    <form method="post" th:action="@{/dashboard/inventory-page/refresh}">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+        <button type="submit" class="linklike">Refresh</button>
+    </form>
+    <form method="post" th:action="@{/logout}">
+        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}" />
+        <button type="submit" class="linklike">Logout</button>
+    </form>
+</header>
+
+<main class="container">
+    <section class="card">
+        <h1><span th:text="${characterClass}">Character</span> Inventory<span th:if="${username}" th:text="' - ' + ${username}"></span></h1>
+        <p class="muted">All equipped and inventory items for your <span th:text="${characterClass}">character</span>. Drag items to transfer.</p>
+
+        <div th:if="${message}" class="alert-ok" style="margin-top: 16px; padding: 12px; border-radius: 8px; background: rgba(0,255,0,0.1); border: 1px solid rgba(0,255,0,0.3);">
+            <p style="margin: 0;" th:text="${message}"></p>
+        </div>
+    </section>
+
+    <div class="inventory-layout">
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Tabs -->
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('weapons')">Weapons</button>
+                <button class="tab" onclick="switchTab('armor')">Armor</button>
+            </div>
+
+            <!-- Filter Bar -->
+            <form method="get" th:action="@{/dashboard/inventory-page}" class="filter-bar">
+                <div class="filter-group">
+                    <label for="weaponType">Weapon Type</label>
+                    <select id="weaponType" name="weaponType">
+                        <option value="all" th:selected="${selectedWeaponType == 'all'}">All Types</option>
+                        <option th:each="type : ${weaponTypes}"
+                                th:value="${type.name()}"
+                                th:text="${type.displayName}"
+                                th:selected="${selectedWeaponType == type.name()}">
+                        </option>
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label for="damageType">Damage Type</label>
+                    <select id="damageType" name="damageType">
+                        <option value="all" th:selected="${selectedDamageType == 'all'}">All Elements</option>
+                        <option th:each="damage : ${damageTypes}"
+                                th:value="${damage.name()}"
+                                th:text="${damage.displayName}"
+                                th:selected="${selectedDamageType == damage.name()}">
+                        </option>
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label for="armorSlot">Armor Slot</label>
+                    <select id="armorSlot" name="armorSlot">
+                        <option value="all" th:selected="${selectedArmorSlot == 'all'}">All Slots</option>
+                        <option th:each="slot : ${armorSlots}"
+                                th:value="${slot.name()}"
+                                th:text="${slot.displayName}"
+                                th:selected="${selectedArmorSlot == slot.name()}">
+                        </option>
+                    </select>
+                </div>
+
+                <button type="submit" class="apply-filter-btn">Apply Filters</button>
+            </form>
+
+            <!-- Weapons Content -->
+            <div id="weapons-content">
+                <div class="section-header">
+                    <h2>Equipped Weapons</h2>
+                </div>
+
+                <div class="item-grid">
+                    <div class="item-card" th:if="${equippedKinetic != null and !equippedKinetic.isEmpty()}" th:each="item : ${equippedKinetic}"
+                         draggable="true"
+                         th:data-item-id="${item.itemInstanceId}"
+                         th:data-item-hash="${item.itemHash}"
+                         th:data-item-name="${item.name}"
+                         th:data-item-icon="${item.iconUrl}"
+                         data-source="character">
+                        <span class="equipped-badge">EQUIPPED</span>
+                        <img th:src="${item.iconUrl}" th:alt="${item.name}" />
+                        <div class="item-name" th:text="${item.name}">Weapon Name</div>
+                        <div class="item-type" th:text="${item.weaponType?.displayName}">Auto Rifle</div>
+                        <div class="item-tier" th:text="${item.tierType}">Legendary</div>
+                        <div class="damage-badge" th:style="'background-color: ' + ${item.damageType?.color} + '; color: white;'"
+                             th:text="${item.damageType?.displayName}">Kinetic</div>
+                    </div>
+
+                    <div class="item-card" th:if="${equippedEnergy != null and !equippedEnergy.isEmpty()}" th:each="item : ${equippedEnergy}"
+                         draggable="true"
+                         th:data-item-id="${item.itemInstanceId}"
+                         th:data-item-hash="${item.itemHash}"
+                         th:data-item-name="${item.name}"
+                         th:data-item-icon="${item.iconUrl}"
+                         data-source="character">
+                        <span class="equipped-badge">EQUIPPED</span>
+                        <img th:src="${item.iconUrl}" th:alt="${item.name}" />
+                        <div class="item-name" th:text="${item.name}">Weapon Name</div>
+                        <div class="item-type" th:text="${item.weaponType?.displayName}">Hand Cannon</div>
+                        <div class="item-tier" th:text="${item.tierType}">Legendary</div>
+                        <div class="damage-badge" th:style="'background-color: ' + ${item.damageType?.color} + '; color: white;'"
+                             th:text="${item.damageType?.displayName}">Solar</div>
+                    </div>
+
+                    <div class="item-card" th:if="${equippedPower != null and !equippedPower.isEmpty()}" th:each="item : ${equippedPower}"
+                         draggable="true"
+                         th:data-item-id="${item.itemInstanceId}"
+                         th:data-item-hash="${item.itemHash}"
+                         th:data-item-name="${item.name}"
+                         th:data-item-icon="${item.iconUrl}"
+                         data-source="character">
+                        <span class="equipped-badge">EQUIPPED</span>
+                        <img th:src="${item.iconUrl}" th:alt="${item.name}" />
+                        <div class="item-name" th:text="${item.name}">Weapon Name</div>
+                        <div class="item-type" th:text="${item.weaponType?.displayName}">Rocket Launcher</div>
+                        <div class="item-tier" th:text="${item.tierType}">Legendary</div>
+                        <div class="damage-badge" th:style="'background-color: ' + ${item.damageType?.color} + '; color: white;'"
+                             th:text="${item.damageType?.displayName}">Void</div>
+                    </div>
+                </div>
+
+                <!-- Kinetic Weapons -->
+                <section class="item-slot">
+                    <h3>Kinetic Weapons</h3>
+                    <div class="item-grid" th:if="${inventoryKinetic != null and !inventoryKinetic.isEmpty()}">
+                        <div class="item-card" th:each="item : ${inventoryKinetic}"
+                             draggable="true"
+                             th:data-item-id="${item.itemInstanceId}"
+                             th:data-item-hash="${item.itemHash}"
+                             th:data-item-name="${item.name}"
+                             th:data-item-icon="${item.iconUrl}"
+                             data-source="character">
+                            <img th:src="${item.iconUrl}" th:alt="${item.name}" />
+                            <div class="item-name" th:text="${item.name}">Weapon Name</div>
+                            <div class="item-type" th:text="${item.weaponType?.displayName}">Auto Rifle</div>
+                            <div class="item-tier" th:text="${item.tierType}">Legendary</div>
+                            <div class="damage-badge" th:style="'background-color: ' + ${item.damageType?.color} + '; color: white;'"
+                                 th:text="${item.damageType?.displayName}">Kinetic</div>
+                        </div>
+                    </div>
+                    <div class="no-items" th:if="${inventoryKinetic == null or inventoryKinetic.isEmpty()}">
+                        No kinetic weapons in inventory
+                    </div>
+                </section>
+
+                <!-- Energy Weapons -->
+                <section class="item-slot">
+                    <h3>Energy Weapons</h3>
+                    <div class="item-grid" th:if="${inventoryEnergy != null and !inventoryEnergy.isEmpty()}">
+                        <div class="item-card" th:each="item : ${inventoryEnergy}"
+                             draggable="true"
+                             th:data-item-id="${item.itemInstanceId}"
+                             th:data-item-hash="${item.itemHash}"
+                             th:data-item-name="${item.name}"
+                             th:data-item-icon="${item.iconUrl}"
+                             data-source="character">
+                            <img th:src="${item.iconUrl}" th:alt="${item.name}" />
+                            <div class="item-name" th:text="${item.name}">Weapon Name</div>
+                            <div class="item-type" th:text="${item.weaponType?.displayName}">Hand Cannon</div>
+                            <div class="item-tier" th:text="${item.tierType}">Legendary</div>
+                            <div class="damage-badge" th:style="'background-color: ' + ${item.damageType?.color} + '; color: white;'"
+                                 th:text="${item.damageType?.displayName}">Solar</div>
+                        </div>
+                    </div>
+                    <div class="no-items" th:if="${inventoryEnergy == null or inventoryEnergy.isEmpty()}">
+                        No energy weapons in inventory
+                    </div>
+                </section>
+
+                <!-- Power Weapons -->
+                <section class="item-slot">
+                    <h3>Power Weapons</h3>
+                    <div class="item-grid" th:if="${inventoryPower != null and !inventoryPower.isEmpty()}">
+                        <div class="item-card" th:each="item : ${inventoryPower}"
+                             draggable="true"
+                             th:data-item-id="${item.itemInstanceId}"
+                             th:data-item-hash="${item.itemHash}"
+                             th:data-item-name="${item.name}"
+                             th:data-item-icon="${item.iconUrl}"
+                             data-source="character">
+                            <img th:src="${item.iconUrl}" th:alt="${item.name}" />
+                            <div class="item-name" th:text="${item.name}">Weapon Name</div>
+                            <div class="item-type" th:text="${item.weaponType?.displayName}">Rocket Launcher</div>
+                            <div class="item-tier" th:text="${item.tierType}">Legendary</div>
+                            <div class="damage-badge" th:style="'background-color: ' + ${item.damageType?.color} + '; color: white;'"
+                                 th:text="${item.damageType?.displayName}">Arc</div>
+                        </div>
+                    </div>
+                    <div class="no-items" th:if="${inventoryPower == null or inventoryPower.isEmpty()}">
+                        No power weapons in inventory
+                    </div>
+                </section>
+            </div>
+
+            <!-- Armor Content -->
+            <div id="armor-content" style="display: none;">
+                <div class="section-header">
+                    <h2>Equipped Armor</h2>
+                </div>
+
+                <div class="item-grid">
+                    <div class="item-card" th:if="${equippedHelmet != null and !equippedHelmet.isEmpty()}" th:each="item : ${equippedHelmet}"
+                         draggable="true"
+                         th:data-item-id="${item.itemInstanceId}"
+                         th:data-item-hash="${item.itemHash}"
+                         th:data-item-name="${item.name}"
+                         th:data-item-icon="${item.iconUrl}"
+                         data-source="character">
+                        <span class="equipped-badge">EQUIPPED</span>
+                        <img th:src="${item.iconUrl}" th:alt="${item.name}" />
+                        <div class="item-name" th:text="${item.name}">Item Name</div>
+                        <div class="item-tier" th:text="${item.tierType}">Legendary</div>
+                        <div class="item-power" th:if="${item.power > 0}" th:text="${item.power}">1850</div>
+                    </div>
+
+                    <div class="item-card" th:if="${equippedGauntlets != null and !equippedGauntlets.isEmpty()}" th:each="item : ${equippedGauntlets}"
+                         draggable="true"
+                         th:data-item-id="${item.itemInstanceId}"
+                         th:data-item-hash="${item.itemHash}"
+                         th:data-item-name="${item.name}"
+                         th:data-item-icon="${item.iconUrl}"
+                         data-source="character">
+                        <span class="equipped-badge">EQUIPPED</span>
+                        <img th:src="${item.iconUrl}" th:alt="${item.name}" />
+                        <div class="item-name" th:text="${item.name}">Item Name</div>
+                        <div class="item-tier" th:text="${item.tierType}">Legendary</div>
+                        <div class="item-power" th:if="${item.power > 0}" th:text="${item.power}">1850</div>
+                    </div>
+
+                    <div class="item-card" th:if="${equippedChest != null and !equippedChest.isEmpty()}" th:each="item : ${equippedChest}"
+                         draggable="true"
+                         th:data-item-id="${item.itemInstanceId}"
+                         th:data-item-hash="${item.itemHash}"
+                         th:data-item-name="${item.name}"
+                         th:data-item-icon="${item.iconUrl}"
+                         data-source="character">
+                        <span class="equipped-badge">EQUIPPED</span>
+                        <img th:src="${item.iconUrl}" th:alt="${item.name}" />
+                        <div class="item-name" th:text="${item.name}">Item Name</div>
+                        <div class="item-tier" th:text="${item.tierType}">Legendary</div>
+                        <div class="item-power" th:if="${item.power > 0}" th:text="${item.power}">1850</div>
+                    </div>
+
+                    <div class="item-card" th:if="${equippedLegs != null and !equippedLegs.isEmpty()}" th:each="item : ${equippedLegs}"
+                         draggable="true"
+                         th:data-item-id="${item.itemInstanceId}"
+                         th:data-item-hash="${item.itemHash}"
+                         th:data-item-name="${item.name}"
+                         th:data-item-icon="${item.iconUrl}"
+                         data-source="character">
+                        <span class="equipped-badge">EQUIPPED</span>
+                        <img th:src="${item.iconUrl}" th:alt="${item.name}" />
+                        <div class="item-name" th:text="${item.name}">Item Name</div>
+                        <div class="item-tier" th:text="${item.tierType}">Legendary</div>
+                        <div class="item-power" th:if="${item.power > 0}" th:text="${item.power}">1850</div>
+                    </div>
+
+                    <div class="item-card" th:if="${equippedClassItem != null and !equippedClassItem.isEmpty()}" th:each="item : ${equippedClassItem}"
+                         draggable="true"
+                         th:data-item-id="${item.itemInstanceId}"
+                         th:data-item-hash="${item.itemHash}"
+                         th:data-item-name="${item.name}"
+                         th:data-item-icon="${item.iconUrl}"
+                         data-source="character">
+                        <span class="equipped-badge">EQUIPPED</span>
+                        <img th:src="${item.iconUrl}" th:alt="${item.name}" />
+                        <div class="item-name" th:text="${item.name}">Item Name</div>
+                        <div class="item-tier" th:text="${item.tierType}">Legendary</div>
+                        <div class="item-power" th:if="${item.power > 0}" th:text="${item.power}">1850</div>
+                    </div>
+                </div>
+
+                <!-- Inventory Helmets -->
+                <section class="item-slot">
+                    <h3>Helmets</h3>
+                    <div class="item-grid" th:if="${inventoryHelmets != null and !inventoryHelmets.isEmpty()}">
+                        <div class="item-card" th:each="item : ${inventoryHelmets}"
+                             draggable="true"
+                             th:data-item-id="${item.itemInstanceId}"
+                             th:data-item-hash="${item.itemHash}"
+                             th:data-item-name="${item.name}"
+                             th:data-item-icon="${item.iconUrl}"
+                             data-source="character">
+                            <img th:src="${item.iconUrl}" th:alt="${item.name}" />
+                            <div class="item-name" th:text="${item.name}">Item Name</div>
+                            <div class="item-tier" th:text="${item.tierType}">Legendary</div>
+                            <div class="item-power" th:if="${item.power > 0}" th:text="${item.power}">1850</div>
+                        </div>
+                    </div>
+                    <div class="no-items" th:if="${inventoryHelmets == null or inventoryHelmets.isEmpty()}">
+                        No helmets in inventory
+                    </div>
+                </section>
+
+                <!-- Inventory Gauntlets -->
+                <section class="item-slot">
+                    <h3>Gauntlets</h3>
+                    <div class="item-grid" th:if="${inventoryGauntlets != null and !inventoryGauntlets.isEmpty()}">
+                        <div class="item-card" th:each="item : ${inventoryGauntlets}"
+                             draggable="true"
+                             th:data-item-id="${item.itemInstanceId}"
+                             th:data-item-hash="${item.itemHash}"
+                             th:data-item-name="${item.name}"
+                             th:data-item-icon="${item.iconUrl}"
+                             data-source="character">
+                            <img th:src="${item.iconUrl}" th:alt="${item.name}" />
+                            <div class="item-name" th:text="${item.name}">Item Name</div>
+                            <div class="item-tier" th:text="${item.tierType}">Legendary</div>
+                            <div class="item-power" th:if="${item.power > 0}" th:text="${item.power}">1850</div>
+                        </div>
+                    </div>
+                    <div class="no-items" th:if="${inventoryGauntlets == null or inventoryGauntlets.isEmpty()}">
+                        No gauntlets in inventory
+                    </div>
+                </section>
+
+                <!-- Inventory Chest Armor -->
+                <section class="item-slot">
+                    <h3>Chest Armor</h3>
+                    <div class="item-grid" th:if="${inventoryChests != null and !inventoryChests.isEmpty()}">
+                        <div class="item-card" th:each="item : ${inventoryChests}"
+                             draggable="true"
+                             th:data-item-id="${item.itemInstanceId}"
+                             th:data-item-hash="${item.itemHash}"
+                             th:data-item-name="${item.name}"
+                             th:data-item-icon="${item.iconUrl}"
+                             data-source="character">
+                            <img th:src="${item.iconUrl}" th:alt="${item.name}" />
+                            <div class="item-name" th:text="${item.name}">Item Name</div>
+                            <div class="item-tier" th:text="${item.tierType}">Legendary</div>
+                            <div class="item-power" th:if="${item.power > 0}" th:text="${item.power}">1850</div>
+                        </div>
+                    </div>
+                    <div class="no-items" th:if="${inventoryChests == null or inventoryChests.isEmpty()}">
+                        No chest armor in inventory
+                    </div>
+                </section>
+
+                <!-- Inventory Leg Armor -->
+                <section class="item-slot">
+                    <h3>Leg Armor</h3>
+                    <div class="item-grid" th:if="${inventoryLegs != null and !inventoryLegs.isEmpty()}">
+                        <div class="item-card" th:each="item : ${inventoryLegs}"
+                             draggable="true"
+                             th:data-item-id="${item.itemInstanceId}"
+                             th:data-item-hash="${item.itemHash}"
+                             th:data-item-name="${item.name}"
+                             th:data-item-icon="${item.iconUrl}"
+                             data-source="character">
+                            <img th:src="${item.iconUrl}" th:alt="${item.name}" />
+                            <div class="item-name" th:text="${item.name}">Item Name</div>
+                            <div class="item-tier" th:text="${item.tierType}">Legendary</div>
+                            <div class="item-power" th:if="${item.power > 0}" th:text="${item.power}">1850</div>
+                        </div>
+                    </div>
+                    <div class="no-items" th:if="${inventoryLegs == null or inventoryLegs.isEmpty()}">
+                        No leg armor in inventory
+                    </div>
+                </section>
+
+                <!-- Inventory Class Items -->
+                <section class="item-slot">
+                    <h3>Class Items</h3>
+                    <div class="item-grid" th:if="${inventoryClassItems != null and !inventoryClassItems.isEmpty()}">
+                        <div class="item-card" th:each="item : ${inventoryClassItems}"
+                             draggable="true"
+                             th:data-item-id="${item.itemInstanceId}"
+                             th:data-item-hash="${item.itemHash}"
+                             th:data-item-name="${item.name}"
+                             th:data-item-icon="${item.iconUrl}"
+                             data-source="character">
+                            <img th:src="${item.iconUrl}" th:alt="${item.name}" />
+                            <div class="item-name" th:text="${item.name}">Item Name</div>
+                            <div class="item-tier" th:text="${item.tierType}">Legendary</div>
+                            <div class="item-power" th:if="${item.power > 0}" th:text="${item.power}">1850</div>
+                        </div>
+                    </div>
+                    <div class="no-items" th:if="${inventoryClassItems == null or inventoryClassItems.isEmpty()}">
+                        No class items in inventory
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <!-- Transfer Panel -->
+        <aside class="transfer-panel">
+            <div class="transfer-panel-card">
+                <h2 class="transfer-panel-header">Characters</h2>
+                <p class="transfer-panel-subtitle">Click to switch character</p>
+
+                <!-- Character Destinations -->
+                <div class="character-destinations-vertical" id="characterDestinations">
+                    <div class="character-box-vertical" style="text-align: center; color: var(--muted);">
+                        <span>Loading...</span>
+                    </div>
+                </div>
+
+                <div style="height: 2px; background: rgba(255,255,255,0.1); margin: 20px 0;"></div>
+
+                <!-- Vault Destination -->
+                <div class="character-box-vertical vault-destination" data-destination="vault">
+                    <div style="width: 100%; height: 120px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.05); border-radius: 8px; margin-bottom: 12px;">
+                        <span style="font-size: 3rem;">🏦</span>
+                    </div>
+                    <div class="character-class-vertical">Vault</div>
+                    <div class="character-light-vertical">Drag items here to store</div>
+                </div>
+            </div>
+        </aside>
+    </div>
+</main>
+
+<!-- Transfer Modal -->
+<div id="transferModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">Transfer Item</div>
+        <div class="modal-body">
+            <div class="modal-item-info" id="modalItemInfo"></div>
+            <p class="muted" style="margin-bottom: 12px;">Select destination:</p>
+            <div class="character-selection" id="modalCharacterSelection"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="modal-button secondary" onclick="closeTransferModal()">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast Notification -->
+<div id="toast" class="toast"></div>
+
+<script th:inline="javascript">
+    const csrfToken = /*[[${_csrf.token}]]*/ '';
+    const csrfHeader = /*[[${_csrf.headerName}]]*/ '';
+    const currentCharacterId = /*[[${currentCharacterId}]]*/ '';
+
+    let characters = {};
+    let draggedItem = null;
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        await fetchCharacters();
+        initializeDragAndDrop();
+    });
+
+    function switchTab(tab) {
+        const tabs = document.querySelectorAll('.tab');
+        tabs.forEach(t => t.classList.remove('active'));
+        event.target.classList.add('active');
+
+        document.getElementById('weapons-content').style.display = tab === 'weapons' ? 'block' : 'none';
+        document.getElementById('armor-content').style.display = tab === 'armor' ? 'block' : 'none';
+    }
+
+    async function fetchCharacters() {
+        try {
+            const response = await fetch('/api/characters');
+            characters = await response.json();
+            displayCharacters();
+        } catch (error) {
+            console.error('Error fetching characters:', error);
+            showToast('Failed to load characters', true);
+        }
+    }
+
+    function displayCharacters() {
+        const container = document.getElementById('characterDestinations');
+        container.innerHTML = '';
+
+        for (const [characterId, character] of Object.entries(characters)) {
+            const characterBox = document.createElement('div');
+            characterBox.className = 'character-box-vertical';
+            characterBox.dataset.characterId = characterId;
+            characterBox.dataset.characterClass = character.className;
+
+            // Highlight current character and make it non-clickable
+            if (characterId === currentCharacterId) {
+                characterBox.style.borderColor = 'var(--accent)';
+                characterBox.style.background = 'rgba(255,255,255,0.1)';
+                characterBox.style.cursor = 'default';
+                characterBox.innerHTML = `
+                    <img src="${character.emblemPath}" alt="${character.className}" class="character-emblem-vertical">
+                    <div class="character-class-vertical">${character.className}</div>
+                    <div class="character-light-vertical">Power: ${character.light} (Current)</div>
+                `;
+            } else {
+                characterBox.innerHTML = `
+                    <img src="${character.emblemPath}" alt="${character.className}" class="character-emblem-vertical">
+                    <div class="character-class-vertical">${character.className}</div>
+                    <div class="character-light-vertical">Power: ${character.light}</div>
+                `;
+                // Add click handler to navigate to character (only for non-current characters)
+                characterBox.addEventListener('click', function() {
+                    window.location.href = `/dashboard/inventory-page?character=${encodeURIComponent(character.className)}`;
+                });
+            }
+
+            container.appendChild(characterBox);
+        }
+    }
+
+    function initializeDragAndDrop() {
+        const itemCards = document.querySelectorAll('.item-card');
+        itemCards.forEach(card => {
+            card.addEventListener('dragstart', handleDragStart);
+            card.addEventListener('dragend', handleDragEnd);
+            card.addEventListener('click', handleItemClick);
+        });
+
+        // Only vault is a drop zone now (character boxes are for navigation)
+        const dropZones = document.querySelectorAll('.vault-destination');
+        dropZones.forEach(zone => {
+            zone.addEventListener('dragover', handleDragOver);
+            zone.addEventListener('dragleave', handleDragLeave);
+            zone.addEventListener('drop', handleDrop);
+        });
+    }
+
+    function handleDragStart(e) {
+        draggedItem = e.target;
+        e.target.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/html', e.target.innerHTML);
+    }
+
+    function handleDragEnd(e) {
+        e.target.classList.remove('dragging');
+    }
+
+    function handleDragOver(e) {
+        if (e.preventDefault) {
+            e.preventDefault();
+        }
+        e.dataTransfer.dropEffect = 'move';
+        e.target.closest('.vault-destination').classList.add('drag-over');
+        return false;
+    }
+
+    function handleDragLeave(e) {
+        const dropZone = e.target.closest('.vault-destination');
+        if (dropZone) {
+            dropZone.classList.remove('drag-over');
+        }
+    }
+
+    async function handleDrop(e) {
+        if (e.stopPropagation) {
+            e.stopPropagation();
+        }
+        e.preventDefault();
+
+        const dropZone = e.target.closest('.vault-destination');
+        dropZone.classList.remove('drag-over');
+
+        if (draggedItem) {
+            const itemId = draggedItem.dataset.itemId;
+            const itemHash = draggedItem.dataset.itemHash;
+            const itemName = draggedItem.dataset.itemName;
+            const isVault = dropZone.dataset.destination === 'vault';
+            const targetCharacterId = currentCharacterId; // Always transfer to vault from current character
+
+            await transferItem(itemId, itemHash, targetCharacterId, itemName, draggedItem, isVault);
+        }
+
+        return false;
+    }
+
+    function handleItemClick(e) {
+        const itemCard = e.target.closest('.item-card');
+        if (itemCard && !itemCard.classList.contains('transferring')) {
+            showTransferModal(itemCard);
+        }
+    }
+
+    function showTransferModal(itemCard) {
+        const itemId = itemCard.dataset.itemId;
+        const itemHash = itemCard.dataset.itemHash;
+        const itemName = itemCard.dataset.itemName;
+        const itemIcon = itemCard.dataset.itemIcon;
+
+        const modalItemInfo = document.getElementById('modalItemInfo');
+        modalItemInfo.innerHTML = `
+            <img src="${itemIcon}" alt="${itemName}" class="modal-item-icon">
+            <div><div class="modal-item-name">${itemName}</div></div>
+        `;
+
+        const modalCharacterSelection = document.getElementById('modalCharacterSelection');
+        modalCharacterSelection.innerHTML = '';
+
+        // Only show Vault option for transfers
+        const vaultOption = document.createElement('div');
+        vaultOption.className = 'character-option';
+        vaultOption.innerHTML = `
+            <div style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.05); border-radius: 6px;">
+                <span style="font-size: 1.5rem;">🏦</span>
+            </div>
+            <div>
+                <div style="font-weight: 600;">Vault</div>
+                <div style="font-size: 0.85rem; color: var(--muted);">Transfer to Vault</div>
+            </div>
+        `;
+        vaultOption.onclick = async () => {
+            closeTransferModal();
+            await transferItem(itemId, itemHash, currentCharacterId, itemName, itemCard, true);
+        };
+        modalCharacterSelection.appendChild(vaultOption);
+
+        document.getElementById('transferModal').classList.add('show');
+    }
+
+    function closeTransferModal() {
+        document.getElementById('transferModal').classList.remove('show');
+    }
+
+    async function transferItem(itemId, itemHash, characterId, itemName, itemCard, toVault) {
+        itemCard.classList.add('transferring');
+
+        try {
+            const params = new URLSearchParams();
+            params.append('itemInstanceId', itemId);
+            params.append('itemHash', itemHash);
+            params.append('transferToVault', toVault);
+            params.append('characterId', characterId);
+
+            const response = await fetch('/api/transfer-item', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    [csrfHeader]: csrfToken
+                },
+                body: params
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                const destination = toVault ? 'vault' : characters[characterId].className;
+                showToast(`${itemName} transferred to ${destination}!`);
+                setTimeout(() => {
+                    itemCard.style.transition = 'all 0.3s';
+                    itemCard.style.opacity = '0';
+                    itemCard.style.transform = 'scale(0.8)';
+                    setTimeout(() => itemCard.remove(), 300);
+                }, 500);
+            } else {
+                showToast(`Failed to transfer ${itemName}: ${result.error || 'Unknown error'}`, true);
+                itemCard.classList.remove('transferring');
+            }
+        } catch (error) {
+            console.error('Transfer error:', error);
+            showToast(`Failed to transfer ${itemName}`, true);
+            itemCard.classList.remove('transferring');
+        }
+    }
+
+    function showToast(message, isError = false) {
+        const toast = document.getElementById('toast');
+        toast.textContent = message;
+        toast.classList.add('show');
+        if (isError) {
+            toast.classList.add('error');
+        } else {
+            toast.classList.remove('error');
+        }
+
+        setTimeout(() => {
+            toast.classList.remove('show');
+        }, 3000);
+    }
+
+    document.getElementById('transferModal').addEventListener('click', (e) => {
+        if (e.target.id === 'transferModal') {
+            closeTransferModal();
+        }
+    });
+</script>
+</body>
+</html>

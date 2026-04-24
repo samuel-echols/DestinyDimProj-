@@ -1,0 +1,48 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### SSL Certificates & Keystores ###
+src/main/resources/keystore.p12
+*.cer
+*.crt
+*.pem
+
+### Local config with secrets ###
+src/main/resources/application.yml
+src/main/resources/application-prod.yml
+
+### Code Archive ###
+# Local archive of removed code variations - not committed to git
+# Use git history to retrieve old code if needed
+code-archive/

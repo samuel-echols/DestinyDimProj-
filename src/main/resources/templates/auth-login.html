@@ -1,0 +1,42 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in with Bungie</title>
+    <link rel="stylesheet" th:href="@{/styles.css}">
+</head>
+<body>
+<div class="center">
+    <div class="card" style="max-width: 420px;">
+        <h1>Destiny 2 DIM Raw</h1>
+        <p class="muted">Sign in with your Bungie.net account to access Destiny 2 data.</p>
+
+        <div th:if="${param.error}" class="alert alert-error">
+            Authentication failed. Please try again.
+        </div>
+
+        <div th:if="${param.logout}" class="alert alert-ok">
+            You have been logged out successfully.
+        </div>
+
+        <div th:if="${errorMessage}" class="alert alert-error">
+            <strong>Configuration Error:</strong><br/>
+            <span th:text="${errorMessage}"></span>
+        </div>
+
+        <a th:if="${oauth2Configured}" th:href="@{/oauth2/authorization/bungie}" style="text-decoration: none;">
+            <button type="button">Sign in with Bungie.net</button>
+        </a>
+
+        <button th:unless="${oauth2Configured}" type="button" disabled style="cursor: not-allowed; opacity: 0.5;">
+            Sign in with Bungie.net (Not Configured)
+        </button>
+
+        <p class="muted" style="margin-top: 20px; font-size: 0.85rem;">
+            By signing in, you'll be redirected to Bungie.net to authorize this application.
+        </p>
+    </div>
+</div>
+</body>
+</html>
