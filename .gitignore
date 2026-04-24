@@ -46,3 +46,7 @@ src/main/resources/application-prod.yml
 # Local archive of removed code variations - not committed to git
 # Use git history to retrieve old code if needed
 code-archive/
+
+### Bungie Manifest ###
+# Large SQLite database downloaded at runtime - too big for GitHub (288 MB)
+manifest/manifest.db
